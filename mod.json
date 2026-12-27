@@ -1,0 +1,9 @@
+{
+    "geode": "6.1.0",
+    "gd": { "android": "2.2091", "ios": "2.2091" },
+    "id": "yourname.copper-shortsword",
+    "name": "Copper Shortsword",
+    "version": "v1.0.0",
+    "developer": "yourname",
+    "description": "Tap to stab through blocks and spikes."
+}
