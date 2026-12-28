@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/loader/SettingV3.hpp>
 
 using namespace geode::prelude;
 
@@ -42,11 +43,16 @@ class $modify(SwordLayer, PlayLayer) {
         }
     }
 
-    void playBreakSound() {
-        auto name = Mod::get()->getSettingValue<std::string>("break-sound");
-        if (name == "none") return;
-        auto volume = static_cast<float>(Mod::get()->getSettingValue<double>("break-volume"));
-        FMODAudioEngine::sharedEngine()->playEffect(name, 1.f, 0.f, volume);
+    // plays the player's own file if picked, otherwise the fallback
+    static void playSound(std::string const& customKey, std::string fallback) {
+        auto custom = Mod::get()->getSettingValue<std::filesystem::path>(customKey);
+        std::error_code ec;
+        if (!custom.empty() && std::filesystem::is_regular_file(custom, ec)) {
+            fallback = utils::string::pathToString(custom);
+        }
+        if (fallback.empty() || fallback == "none") return;
+        auto volume = static_cast<float>(Mod::get()->getSettingValue<double>("sound-volume"));
+        FMODAudioEngine::sharedEngine()->playEffect(fallback, 1.f, 0.f, volume);
     }
 
     void attack(bool isPlayer1) {
@@ -57,6 +63,7 @@ class $modify(SwordLayer, PlayLayer) {
         if (!player) return;
         // remember the height before the jump starts
         m_fields->attackY = player->getPosition().y;
+        playSound("swing-file", utils::string::pathToString(Mod::get()->getResourcesDir() / "swing.wav"));
         this->breakInRange();
     }
 
@@ -71,13 +78,15 @@ class $modify(SwordLayer, PlayLayer) {
         CCRect current(left, pos.y - 12.f, 90.f, 24.f);           // where you are now
 
         bool brokeSomething = false;
+        int effects = 0;
         for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
             if (!obj || obj->m_isDisabled) continue;
             auto t = obj->m_objectType;
-            bool target = t == GameObjectType::Solid || t == GameObjectType::Slope ||
-                t == GameObjectType::Hazard || t == GameObjectType::AnimatedHazard ||
-                t == GameObjectType::Breakable;
-            if (!target) continue;
+            int id = obj->m_objectID;
+            // keep triggers, start positions and other invisible controls
+            bool speedPortal = (id >= 200 && id <= 203) || id == 1334;
+            if (obj->m_isTrigger || id == 31) continue;
+            if (t == GameObjectType::Modifier && !speedPortal) continue;
             auto rect = obj->getObjectRect();
             if (!level.intersectsRect(rect) && !current.intersectsRect(rect)) continue;
 
@@ -87,10 +96,12 @@ class $modify(SwordLayer, PlayLayer) {
             obj->m_isGroupDisabled = true;
 
             bool hazard = t == GameObjectType::Hazard || t == GameObjectType::AnimatedHazard;
-            this->shatter(obj, hazard);
+            if (effects++ < 8) this->shatter(obj, hazard);
             brokeSomething = true;
         }
-        if (brokeSomething) this->playBreakSound();
+        if (brokeSomething) {
+            playSound("break-file", Mod::get()->getSettingValue<std::string>("break-sound"));
+        }
     }
 
     void postUpdate(float dt) {
@@ -135,10 +146,27 @@ class $modify(SwordLayer, PlayLayer) {
     }
 };
 
+// true while the sword key is left at its default (swing when you jump)
+static bool swingsOnJump() {
+    for (auto const& bind : Mod::get()->getSettingValue<std::vector<Keybind>>("sword-key")) {
+        if (bind.key == KEY_Space) return true;
+    }
+    return false;
+}
+
+$execute {
+    listenForKeybindSettingPresses("sword-key", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat || swingsOnJump()) return;
+        if (auto layer = PlayLayer::get()) {
+            static_cast<SwordLayer*>(layer)->attack(true);
+        }
+    });
+}
+
 class $modify(GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (!down || button != 1) return;
+        if (!down || button != 1 || !swingsOnJump()) return;
         if (auto layer = typeinfo_cast<PlayLayer*>(this)) {
             static_cast<SwordLayer*>(layer)->attack(isPlayer1);
         }
