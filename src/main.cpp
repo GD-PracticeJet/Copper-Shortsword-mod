@@ -14,6 +14,7 @@ class $modify(SwordLayer, PlayLayer) {
         CCDrawNode* sword = nullptr;
         double attackUntil = 0.0;
         bool secondPlayer = false;
+        float attackY = 0.f;
         std::vector<Broken> broken;
     };
 
@@ -22,9 +23,41 @@ class $modify(SwordLayer, PlayLayer) {
         n->drawPolygon(p, 4, c, 0.f, c);
     }
 
+    void shatter(GameObject* obj, bool hazard) {
+        auto parent = m_player1->getParent();
+        auto rect = obj->getObjectRect();
+        ccColor4F color = hazard ? ccColor4F{ 0.9f, 0.3f, 0.25f, 1.f }
+                                 : ccColor4F{ 0.75f, 0.75f, 0.8f, 1.f };
+        for (int i = 0; i < 6; i++) {
+            auto piece = CCDrawNode::create();
+            box(piece, -4, -4, 4, 4, color);
+            piece->setPosition(ccp(rect.getMidX(), rect.getMidY()));
+            parent->addChild(piece, 999);
+            auto fly = CCMoveBy::create(0.35f, ccp((i % 3 - 1) * 35.f, i < 3 ? 40.f : -30.f));
+            auto spin = CCRotateBy::create(0.35f, (i % 2 ? 360.f : -360.f));
+            auto shrink = CCScaleTo::create(0.35f, 0.f);
+            auto move = CCSpawn::createWithTwoActions(fly, spin);
+            auto all = CCSpawn::createWithTwoActions(move, shrink);
+            piece->runAction(CCSequence::createWithTwoActions(all, CCRemoveSelf::create()));
+        }
+    }
+
+    void playBreakSound() {
+        auto name = Mod::get()->getSettingValue<std::string>("break-sound");
+        if (name == "none") return;
+        auto volume = static_cast<float>(Mod::get()->getSettingValue<double>("break-volume"));
+        FMODAudioEngine::sharedEngine()->playEffect(name, 1.f, 0.f, volume);
+    }
+
     void attack(bool isPlayer1) {
         m_fields->secondPlayer = !isPlayer1;
-        m_fields->attackUntil = m_gameState.m_levelTime + 0.15;
+        m_fields->attackUntil = m_gameState.m_levelTime + 0.2;
+
+        auto player = isPlayer1 ? m_player1 : m_player2;
+        if (!player) return;
+        // remember the height before the jump starts
+        m_fields->attackY = player->getPosition().y;
+        this->breakInRange();
     }
 
     void breakInRange() {
@@ -33,21 +66,31 @@ class $modify(SwordLayer, PlayLayer) {
         float dir = player->m_isGoingLeft ? -1.f : 1.f;
         auto pos = player->getPosition();
         // 2 blocks forward (1 block = 30 units)
-        CCRect reach(dir > 0 ? pos.x : pos.x - 75.f, pos.y - 12.f, 75.f, 24.f);
+        float left = dir > 0 ? pos.x : pos.x - 90.f;
+        CCRect level(left, m_fields->attackY - 12.f, 90.f, 24.f); // where you tapped
+        CCRect current(left, pos.y - 12.f, 90.f, 24.f);           // where you are now
 
+        bool brokeSomething = false;
         for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
             if (!obj || obj->m_isDisabled) continue;
             auto t = obj->m_objectType;
             bool target = t == GameObjectType::Solid || t == GameObjectType::Slope ||
                 t == GameObjectType::Hazard || t == GameObjectType::AnimatedHazard ||
                 t == GameObjectType::Breakable;
-            if (!target || !reach.intersectsRect(obj->getObjectRect())) continue;
+            if (!target) continue;
+            auto rect = obj->getObjectRect();
+            if (!level.intersectsRect(rect) && !current.intersectsRect(rect)) continue;
 
             m_fields->broken.push_back({ obj, obj->m_isDisabled, obj->m_isDisabled2, obj->m_isGroupDisabled });
             obj->m_isDisabled = true;
             obj->m_isDisabled2 = true;
             obj->m_isGroupDisabled = true;
+
+            bool hazard = t == GameObjectType::Hazard || t == GameObjectType::AnimatedHazard;
+            this->shatter(obj, hazard);
+            brokeSomething = true;
         }
+        if (brokeSomething) this->playBreakSound();
     }
 
     void postUpdate(float dt) {
