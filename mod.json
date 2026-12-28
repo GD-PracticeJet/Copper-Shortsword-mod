@@ -1,9 +1,36 @@
 {
     "geode": "6.1.0",
-    "gd": { "android": "2.2091", "ios": "2.2091" },
-    "id": "yourname.copper-shortsword",
+    "gd": {
+        "android": "2.2091",
+        "ios": "2.2091"
+    },
+    "id": "practicejet.copper-shortsword",
     "name": "Copper Shortsword",
-    "version": "v1.0.0",
+    "version": "v1.1.0",
     "developer": "yourname",
-    "description": "Tap to stab through blocks and spikes."
+    "description": "Stab through blocks and spikes with a Terraria-style copper shortsword.",
+    "settings": {
+        "break-sound": {
+            "type": "string",
+            "name": "Break Sound",
+            "description": "Sound played when something breaks.",
+            "default": "explode_11.ogg",
+            "one-of": [
+                "explode_11.ogg",
+                "quitSound_01.ogg",
+                "playSound_01.ogg",
+                "none"
+            ]
+        },
+        "break-volume": {
+            "type": "float",
+            "name": "Break Volume",
+            "default": 0.7,
+            "min": 0.0,
+            "max": 1.0,
+            "control": {
+                "slider": true
+            }
+        }
+    }
 }
