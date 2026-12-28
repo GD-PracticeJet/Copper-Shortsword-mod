@@ -6,8 +6,8 @@
     },
     "id": "practicejet.copper-shortsword",
     "name": "Copper Shortsword",
-    "version": "v1.1.0",
-    "developer": "yourname",
+    "version": "v1.2.0",
+    "developer": "practicejet",
     "description": "Stab through blocks and spikes with a Terraria-style copper shortsword.",
     "settings": {
         "break-sound": {
@@ -22,15 +22,65 @@
                 "none"
             ]
         },
-        "break-volume": {
+        "sound-volume": {
             "type": "float",
-            "name": "Break Volume",
+            "name": "Sound Volume",
             "default": 0.7,
             "min": 0.0,
             "max": 1.0,
             "control": {
                 "slider": true
             }
+        },
+        "break-file": {
+            "type": "file",
+            "name": "Own Break Sound",
+            "description": "Overrides Break Sound.",
+            "default": "",
+            "control": {
+                "dialog": "open",
+                "filters": [
+                    {
+                        "description": "Audio",
+                        "files": [
+                            "*.ogg",
+                            "*.mp3",
+                            "*.wav"
+                        ]
+                    }
+                ]
+            }
+        },
+        "swing-file": {
+            "type": "file",
+            "name": "Own Swing Sound",
+            "description": "Leave empty for the built-in swoosh.",
+            "default": "",
+            "control": {
+                "dialog": "open",
+                "filters": [
+                    {
+                        "description": "Audio",
+                        "files": [
+                            "*.ogg",
+                            "*.mp3",
+                            "*.wav"
+                        ]
+                    }
+                ]
+            }
+        },
+        "sword-key": {
+            "type": "keybind",
+            "name": "Sword Key",
+            "description": "Space (default) swings when you jump. Any other key swings only on that key.",
+            "default": "Space",
+            "category": "gameplay"
         }
+    },
+    "resources": {
+        "files": [
+            "swing.wav"
+        ]
     }
 }
